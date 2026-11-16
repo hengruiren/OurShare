@@ -5,7 +5,7 @@ import { fmt, fmtDate } from '../logic';
 import { Avatar, Empty, StatusChip, useToast } from '../components/ui';
 
 export function PaymentActions({ o }: { o: Obligation }) {
-  const { dispatch, me, memberById } = useStore();
+  const { dispatch, me, memberById, busy } = useStore();
   const toast = useToast();
   if (!me) return <span />;
   if (o.status === 'unpaid' && o.fromId === me.id)
@@ -13,8 +13,9 @@ export function PaymentActions({ o }: { o: Obligation }) {
       <div className="row-actions">
         <button
           className="btn btn-small btn-primary"
-          onClick={() => {
-            dispatch({ type: 'markSent', id: o.id });
+          disabled={busy}
+          onClick={async () => {
+            if (!await dispatch({ type: 'markSent', id: o.id })) return;
             toast(`Marked as sent. ${memberById(o.toId)?.name} will be asked to confirm.`);
           }}
         >
@@ -27,8 +28,9 @@ export function PaymentActions({ o }: { o: Obligation }) {
       <div className="row-actions">
         <button
           className="btn btn-small btn-primary"
-          onClick={() => {
-            dispatch({ type: 'confirmReceived', id: o.id });
+          disabled={busy}
+          onClick={async () => {
+            if (!await dispatch({ type: 'confirmReceived', id: o.id })) return;
             toast(`Confirmed ${fmt(o.amount)} from ${memberById(o.fromId)?.name}`);
           }}
         >

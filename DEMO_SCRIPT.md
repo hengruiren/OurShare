@@ -34,9 +34,9 @@ About 5 minutes, followed by evaluators using the prototype. **Do** = what to cl
 
 **Do:** Click **By percentage**. Change Alex from 50 to `60`.
 
-**Say:** "The form checks the split while we type. It now says 110% assigned, and it must total 100%."
+**Say:** "The form calculates the remaining share while we type. Setting Alex to 60% automatically changes Sam to 40%, so the total stays at 100%."
 
-**Do:** Change Sam to `40`.
+**Do:** Point to Sam's automatically calculated `40`.
 
 **Say:** "Before saving, the review panel shows each person's part of the cost, Alex $54 and Sam $36, the repayment this creates, Sam pays Alex $36, and the ownership after saving: 60% Alex, 40% Sam."
 
@@ -68,7 +68,7 @@ About 5 minutes, followed by evaluators using the prototype. **Do** = what to cl
 
 **Say:** "Records do not change until everyone involved confirms. Now we sign in as Sam."
 
-**Do:** Click **Household → Sign out**. Sign in with `sam@example.com` and any password.
+**Do:** Click **Household → Sign out**. Sign in with `sam@example.com` and password `OurShareDemo2026!`.
 
 **Do:** In To do, on **Confirm change to Dining table**, click **Review**, then **Confirm change**.
 
@@ -92,7 +92,7 @@ About 5 minutes, followed by evaluators using the prototype. **Do** = what to cl
 
 ## Tasks for evaluators
 
-Read these aloud or paste them into the Zoom chat. The demo account is `alex@example.com`; other roommates are `jordan@example.com` and `sam@example.com`. Any password works.
+Read these aloud or paste them into the Zoom chat. The demo account is `alex@example.com`; other roommates are `jordan@example.com` and `sam@example.com`. Use password `OurShareDemo2026!` for all three demo accounts.
 
 1. As Alex, add a $45 internet bill for December, paid by Alex, split equally among all three roommates.
 2. As Alex, record that you paid Jordan back for the microwave. Then sign in as Jordan and confirm it.

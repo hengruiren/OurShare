@@ -45,6 +45,30 @@ export function equalSplit(total: number, ids: ID[]): Record<ID, number> {
   return out;
 }
 
+export function parseSplitInput(input: string, mode: 'amount' | 'percent'): number {
+  if (mode === 'percent' && !/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(input.trim())) return NaN;
+  return parseMoney(input);
+}
+
+export function completeSplitInputs(ids: ID[], inputs: Record<ID, string>, preferredId: ID | null, mode: 'amount' | 'percent', total: number) {
+  const automaticId = preferredId && ids.includes(preferredId) ? preferredId : ids.at(-1);
+  const values = Object.fromEntries(ids.map((id) => [id, inputs[id] ?? '']));
+  const budget = mode === 'percent' ? 10000 : total;
+  if (!automaticId) return { values, automaticId, remaining: null };
+  values[automaticId] = '';
+  if (!Number.isSafeInteger(budget) || budget <= 0) return { values, automaticId, remaining: null };
+  let assigned = 0;
+  for (const id of ids) {
+    if (id === automaticId) continue;
+    const value = parseSplitInput(values[id], mode);
+    if (!Number.isSafeInteger(value) || value < 0) return { values, automaticId, remaining: null };
+    assigned += value;
+  }
+  const remaining = budget - assigned;
+  if (remaining >= 0) values[automaticId] = mode === 'amount' ? (remaining / 100).toFixed(2) : String(remaining / 100);
+  return { values, automaticId, remaining };
+}
+
 /** Converts percentages to cents so the parts add up exactly to the total. */
 export function percentSplit(total: number, percents: Record<ID, number>): Record<ID, number> {
   const ids = Object.keys(percents);
@@ -89,9 +113,16 @@ export function buyoutPayouts(rec: PurchaseRecord, sellerId: ID, buyerId: ID, va
 }
 
 export function salePayouts(rec: PurchaseRecord, receiverId: ID, price: number): Payout[] {
-  return owners(rec)
-    .filter((id) => id !== receiverId)
-    .map((id) => ({ fromId: receiverId, toId: id, amount: Math.round(price * rec.shares[id]) }));
+  const ids = owners(rec);
+  const sum = ids.reduce((total, id) => total + rec.shares[id], 0);
+  const parts = ids.map((id) => {
+    const exact = price * rec.shares[id] / sum;
+    return { id, amount: Math.floor(exact), remainder: exact - Math.floor(exact) };
+  });
+  const rest = price - parts.reduce((total, part) => total + part.amount, 0);
+  const ranked = [...parts].sort((a, b) => b.remainder - a.remainder);
+  for (let i = 0; i < rest; i += 1) ranked[i].amount += 1;
+  return parts.filter((part) => part.id !== receiverId).map((part) => ({ fromId: receiverId, toId: part.id, amount: part.amount }));
 }
 
 export function transferParticipants(t: Transfer, rec: PurchaseRecord): ID[] {
@@ -112,9 +143,10 @@ export function purchaseObligations(state: AppState, recordId: ID): Obligation[]
 }
 
 export function paymentSummary(state: AppState, recordId: ID): { label: string; tone: 'ok' | 'wait' | 'due' } {
-  const obs = purchaseObligations(state, recordId);
-  if (obs.length === 0) return { label: 'No repayments needed', tone: 'ok' };
+  const obs = state.obligations.filter((o) => o.recordId === recordId);
   const open = obs.filter((o) => o.status !== 'confirmed');
+  if (open.length === 0 && pendingTransferFor(state, recordId)) return { label: 'Change awaiting confirmation', tone: 'wait' };
+  if (obs.length === 0) return { label: 'No repayments needed', tone: 'ok' };
   if (open.length === 0) return { label: 'Fully repaid', tone: 'ok' };
   const unpaid = open.filter((o) => o.status === 'unpaid').length;
   if (unpaid === 0) return { label: `${open.length} awaiting confirmation`, tone: 'wait' };
@@ -123,4 +155,27 @@ export function paymentSummary(state: AppState, recordId: ID): { label: string; 
 
 export function pendingTransferFor(state: AppState, itemId: ID): Transfer | undefined {
   return state.transfers.find((t) => t.itemId === itemId && t.status === 'pending');
+}
+
+export function recordSettlement(state: AppState, record: PurchaseRecord): 'unsettled' | 'settled' | 'cancelled' {
+  if (record.status === 'cancelled') return 'cancelled';
+  if (pendingTransferFor(state, record.id) || state.obligations.some((o) => o.recordId === record.id && o.status !== 'confirmed')) return 'unsettled';
+  return 'settled';
+}
+
+export function groupRecordsBySettlement(state: AppState, records: PurchaseRecord[]) {
+  const groups: Record<ReturnType<typeof recordSettlement>, PurchaseRecord[]> = { unsettled: [], settled: [], cancelled: [] };
+  for (const record of records) groups[recordSettlement(state, record)].push(record);
+  return groups;
+}
+
+export function itemCancellationError(state: AppState, itemId: ID): string | null {
+  const rec = state.records.find((r) => r.id === itemId);
+  if (!rec || rec.kind !== 'item' || rec.status !== 'owned') return 'Only an active shared item can be cancelled.';
+  if (!state.currentUserId || state.currentUserId !== rec.payerId) return 'Only the person who paid for this item can cancel it.';
+  if (state.obligations.some((o) => o.recordId === itemId && o.status !== 'unpaid'))
+    return 'This item cannot be cancelled because a repayment has been sent or received.';
+  if (state.transfers.some((t) => t.itemId === itemId && t.status !== 'declined'))
+    return 'This item cannot be cancelled while a buyout or sale is pending or has been completed.';
+  return null;
 }

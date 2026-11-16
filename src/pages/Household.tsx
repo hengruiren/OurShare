@@ -4,20 +4,20 @@ import { useStore } from '../store';
 import { Avatar, useToast } from '../components/ui';
 
 export default function Household() {
-  const { state, dispatch, me } = useStore();
+  const { state, dispatch, me, busy } = useStore();
   const navigate = useNavigate();
   const toast = useToast();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
 
-  function invite(e: FormEvent) {
+  async function invite(e: FormEvent) {
     e.preventDefault();
     const v = email.trim();
     if (!/^\S+@\S+\.\S+$/.test(v)) return setError('Enter a valid email address.');
     if (state.members.some((m) => m.email.toLowerCase() === v.toLowerCase())) return setError('This person is already in the household.');
     setError('');
-    dispatch({ type: 'invite', email: v });
+    if (!await dispatch({ type: 'invite', email: v })) return;
     setEmail('');
     toast(`Invitation recorded for ${v}`);
   }
@@ -86,16 +86,16 @@ export default function Household() {
           </div>
           <form onSubmit={invite} className="form" noValidate>
             <label className="field">
-              <span>Or send an invitation by email</span>
+              <span>Or record an invitation by email</span>
               <div className="inline-form">
                 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="roommate@example.com" />
-                <button className="btn btn-primary" type="submit">
+                <button className="btn btn-primary" type="submit" disabled={busy}>
                   Invite
                 </button>
               </div>
             </label>
             {error && <p className="error">{error}</p>}
-            <small className="hint">Prototype: no email is actually sent.</small>
+            <small className="hint">Share the invite code with your roommate. This records the invitation without sending an email.</small>
           </form>
         </section>
       </div>
@@ -105,34 +105,34 @@ export default function Household() {
         <div className="row-actions wrap">
           <button
             className="btn btn-secondary"
-            onClick={() => {
-              dispatch({ type: 'logout' });
-              navigate('/login');
+            disabled={busy}
+            onClick={async () => {
+              if (await dispatch({ type: 'logout' })) navigate('/login');
             }}
           >
             Sign out
           </button>
-          {!confirmReset ? (
+          {state.household.isDemo && ['m1', 'm2', 'm3'].includes(me?.id ?? '') && (!confirmReset ? (
             <button className="btn btn-ghost" onClick={() => setConfirmReset(true)}>
               Reset demo data…
             </button>
           ) : (
             <span className="confirm-inline">
-              Restore the original demo household? Changes made in this browser will be lost.
+              Restore the original demo household? Changes to the shared demo records will be lost.
               <button className="btn btn-small btn-ghost" onClick={() => setConfirmReset(false)}>
                 Cancel
               </button>
               <button
                 className="btn btn-small btn-danger"
-                onClick={() => {
-                  dispatch({ type: 'reset' });
-                  navigate('/login');
+                disabled={busy}
+                onClick={async () => {
+                  if (await dispatch({ type: 'reset' })) navigate('/login');
                 }}
               >
                 Reset
               </button>
             </span>
-          )}
+          ))}
         </div>
       </section>
     </div>

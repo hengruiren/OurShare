@@ -8,7 +8,7 @@ import { Avatar, Empty, ShareBar, useToast } from '../components/ui';
 export default function Transfer() {
   const { id } = useParams();
   const [params] = useSearchParams();
-  const { state, dispatch, me, memberById } = useStore();
+  const { state, dispatch, me, memberById, busy } = useStore();
   const navigate = useNavigate();
   const toast = useToast();
   const rec = state.records.find((r) => r.id === id);
@@ -28,6 +28,7 @@ export default function Transfer() {
 
   if (!rec || !me) return <Empty title="Item not found."><Link to="/records">Back</Link></Empty>;
   if (rec.status === 'sold') return <Empty title="This item has already been sold."><Link to={`/records/${rec.id}`}>Back to item</Link></Empty>;
+  if (rec.status === 'cancelled') return <Empty title="This item has been cancelled."><Link to={`/records/${rec.id}`}>Back to item</Link></Empty>;
   if (pendingTransferFor(state, rec.id))
     return (
       <Empty title="A change to this item is already waiting for confirmation.">
@@ -58,11 +59,11 @@ export default function Transfer() {
   const participants = transferParticipants(draft, rec);
   if (participants.includes(me.id)) draft.approvals[me.id] = true;
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setTouched(true);
     if (errors.length) return;
-    dispatch({ type: 'proposeTransfer', transfer: draft });
+    if (!await dispatch({ type: 'proposeTransfer', transfer: draft })) return;
     const waiting = participants.filter((p) => !draft.approvals[p]);
     toast(waiting.length ? `Sent to ${waiting.map((w) => memberById(w)?.name).join(', ')} for confirmation` : 'Records updated');
     navigate(back ?? `/records/${draft.itemId}`);
@@ -230,7 +231,7 @@ export default function Transfer() {
               </li>
             ))}
           </ul>
-          <button className="btn btn-primary btn-block" type="submit">
+          <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
             Send for confirmation
           </button>
         </aside>

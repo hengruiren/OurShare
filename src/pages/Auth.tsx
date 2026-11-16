@@ -15,25 +15,25 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
         <p className="muted">{subtitle}</p>
         {children}
       </div>
-      <p className="auth-note">Prototype for heuristic evaluation · data is stored only in this browser</p>
+      <p className="auth-note">Household records are saved to your account.</p>
     </div>
   );
 }
 
 export function Login() {
-  const { state, dispatch } = useStore();
+  const { dispatch, busy, demoEnabled } = useStore();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    const m = state.members.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
-    if (!m) return setError('No account uses this email. Check the spelling or create an account.');
+    setError('');
+    if (!email.trim()) return setError('Enter your email address.');
     if (!password) return setError('Enter your password.');
-    dispatch({ type: 'login', userId: m.id });
-    navigate('/');
+    const result = await dispatch({ type: 'login', email: email.trim(), password });
+    if (result) navigate(result.state.pendingAccount ? '/join' : '/');
   }
 
   return (
@@ -48,24 +48,25 @@ export function Login() {
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn btn-primary btn-block" type="submit">
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
           Sign in
         </button>
       </form>
       <p className="center muted">
         New to OurShare? <Link to="/register">Create an account</Link>
       </p>
-      <div className="demo-box">
-        <p className="demo-title">Demo account (any password)</p>
+      {demoEnabled && <div className="demo-box">
+        <p className="demo-title">Demo account · password: OurShareDemo2026!</p>
         <div className="demo-list">
-          {state.members.filter((m) => m.email === 'alex@example.com').map((m) => (
+          {[{ id: 'm1', name: 'Alex', email: 'alex@example.com', color: '#1f6f5c' }].map((m) => (
             <button
               key={m.id}
               className="demo-user"
               type="button"
-              onClick={() => {
-                dispatch({ type: 'login', userId: m.id });
-                navigate('/');
+              disabled={busy}
+              onClick={async () => {
+                const result = await dispatch({ type: 'login', email: m.email, password: 'OurShareDemo2026!' });
+                if (result) navigate('/');
               }}
             >
               <Avatar member={m} size={26} />
@@ -76,30 +77,28 @@ export function Login() {
             </button>
           ))}
         </div>
-      </div>
+      </div>}
     </AuthShell>
   );
 }
 
 export function Register() {
-  const { state, dispatch } = useStore();
+  const { dispatch, busy } = useStore();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = 'Enter your name.';
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) errs.email = 'Enter a valid email address.';
-    else if (state.members.some((m) => m.email.toLowerCase() === form.email.trim().toLowerCase()))
-      errs.email = 'An account with this email already exists.';
     if (form.password.length < 8) errs.password = 'Use at least 8 characters.';
     if (form.confirm !== form.password) errs.confirm = 'Passwords do not match.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    dispatch({ type: 'startRegistration', name: form.name.trim(), email: form.email.trim() });
-    navigate('/join');
+    const result = await dispatch({ type: 'startRegistration', name: form.name.trim(), email: form.email.trim(), password: form.password });
+    if (result) navigate('/join');
   }
 
   const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
@@ -127,7 +126,7 @@ export function Register() {
           <input type="password" value={form.confirm} onChange={set('confirm')} aria-invalid={!!errors.confirm} />
           {errors.confirm && <em className="field-error">{errors.confirm}</em>}
         </label>
-        <button className="btn btn-primary btn-block" type="submit">
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
           Continue
         </button>
       </form>
@@ -139,7 +138,7 @@ export function Register() {
 }
 
 export function Join() {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, busy, demoEnabled } = useStore();
   const navigate = useNavigate();
   const [code, setCode] = useState('');
   const [householdName, setHouseholdName] = useState('');
@@ -155,21 +154,19 @@ export function Join() {
     );
   }
 
-  function join(e: FormEvent) {
+  async function join(e: FormEvent) {
     e.preventDefault();
-    if (code.trim().toUpperCase() !== state.household.inviteCode) {
-      setError('This invite code does not match any household. Ask your roommate to check the code on their Household page.');
-      return;
-    }
-    dispatch({ type: 'joinHousehold' });
-    navigate('/');
+    if (!code.trim()) return setError('Enter your invite code.');
+    setError('');
+    const result = await dispatch({ type: 'joinHousehold', code: code.trim() });
+    if (result) navigate('/');
   }
 
-  function create(e: FormEvent) {
+  async function create(e: FormEvent) {
     e.preventDefault();
     if (!householdName.trim()) return;
-    dispatch({ type: 'createHousehold', name: householdName.trim() });
-    navigate('/household');
+    const result = await dispatch({ type: 'createHousehold', name: householdName.trim() });
+    if (result) navigate('/household');
   }
 
   return (
@@ -179,10 +176,10 @@ export function Join() {
         <label className="field">
           <span>Invite code</span>
           <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. APT4B-7Q2" />
-          <small className="hint">Demo code: {state.household.inviteCode}</small>
+          {demoEnabled && <small className="hint">Demo code: APT4B-7Q2</small>}
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn btn-primary btn-block" type="submit">
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
           Join household
         </button>
       </form>
@@ -193,11 +190,12 @@ export function Join() {
           <span>Household name</span>
           <input value={householdName} onChange={(e) => setHouseholdName(e.target.value)} placeholder="e.g. Green St Apartment" />
         </label>
-        <small className="hint warn">Creating a new household replaces the demo data in this browser.</small>
-        <button className="btn btn-secondary btn-block" type="submit" disabled={!householdName.trim()}>
+        <small className="hint">Your new household will have its own records and invite code.</small>
+        <button className="btn btn-secondary btn-block" type="submit" disabled={busy || !householdName.trim()}>
           Create household
         </button>
       </form>
+      <button className="btn btn-ghost btn-block" disabled={busy} onClick={async () => { if (await dispatch({ type: 'logout' })) navigate('/login'); }}>Sign out</button>
     </AuthShell>
   );
 }

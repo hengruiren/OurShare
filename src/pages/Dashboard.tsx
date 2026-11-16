@@ -4,7 +4,7 @@ import { fmt, fmtDate, transferParticipants } from '../logic';
 import { Avatar, useToast } from '../components/ui';
 
 export default function Dashboard() {
-  const { state, dispatch, me, memberById } = useStore();
+  const { state, dispatch, me, memberById, busy } = useStore();
   const toast = useToast();
   if (!me) return null;
 
@@ -83,8 +83,9 @@ export default function Dashboard() {
               <div className="row-actions">
                 <button
                   className="btn btn-small btn-primary"
-                  onClick={() => {
-                    dispatch({ type: 'confirmReceived', id: o.id });
+                  disabled={busy}
+                  onClick={async () => {
+                    if (!await dispatch({ type: 'confirmReceived', id: o.id })) return;
                     toast(`Confirmed ${fmt(o.amount)} from ${memberById(o.fromId)?.name}`);
                   }}
                 >
@@ -109,28 +110,17 @@ export default function Dashboard() {
         </ul>
       </section>
 
-      <div className="grid-2">
-        <section className="card">
-          <h2>Quick actions</h2>
-          <div className="quick">
-            <Link to="/add" className="quick-btn">Add a purchase or expense</Link>
-            <Link to="/records" className="quick-btn">View shared items</Link>
-            <Link to="/move-out" className="quick-btn">Start move-out checklist</Link>
-            <Link to="/household" className="quick-btn">Invite a roommate</Link>
-          </div>
-        </section>
-        <section className="card">
-          <h2>Recent activity</h2>
-          <ul className="activity">
-            {state.activity.slice(0, 6).map((a) => (
-              <li key={a.id}>
-                <span>{a.text}</span>
-                <time className="muted">{fmtDate(a.date)}</time>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <section className="card">
+        <h2>Recent activity</h2>
+        <ul className="activity">
+          {state.activity.slice(0, 6).map((a) => (
+            <li key={a.id}>
+              <span>{a.text}</span>
+              <time className="muted">{fmtDate(a.date)}</time>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section className="card">
         <h2>Roommates</h2>

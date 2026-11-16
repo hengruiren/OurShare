@@ -29,7 +29,7 @@ export interface PurchaseRecord {
   splits: Record<ID, number>;
   /** Ownership fractions (sum to 1). Only meaningful for items. */
   shares: Record<ID, number>;
-  status: 'owned' | 'sold';
+  status: 'owned' | 'sold' | 'cancelled';
   history: HistoryEntry[];
 }
 
@@ -73,6 +73,8 @@ export interface Transfer {
 }
 
 export interface Household {
+  id?: ID;
+  isDemo?: boolean;
   name: string;
   inviteCode: string;
   invites: string[];
@@ -94,3 +96,5 @@ export interface AppState {
   transfers: Transfer[];
   activity: Activity[];
 }
+
+export type SharedState = Omit<AppState, 'currentUserId' | 'pendingAccount'>;

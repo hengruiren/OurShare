@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store';
 import type { ID, PurchaseRecord, RecordKind, SplitMode } from '../types';
-import { equalSplit, fmt, obligationsForPurchase, parseMoney, percentSplit, sharesFromSplits, today, uid } from '../logic';
+import { completeSplitInputs, equalSplit, fmt, obligationsForPurchase, parseMoney, parseSplitInput, percentSplit, sharesFromSplits, today, uid } from '../logic';
 import { Avatar, ShareBar, useToast } from '../components/ui';
 
 const CATEGORIES: Record<RecordKind, string[]> = {
@@ -11,7 +11,7 @@ const CATEGORIES: Record<RecordKind, string[]> = {
 };
 
 export default function AddRecord() {
-  const { state, dispatch, me, memberById } = useStore();
+  const { state, dispatch, me, memberById, busy } = useStore();
   const navigate = useNavigate();
   const toast = useToast();
   const members = state.members;
@@ -26,11 +26,13 @@ export default function AddRecord() {
   const [mode, setMode] = useState<SplitMode>('equal');
   const [amountInputs, setAmountInputs] = useState<Record<ID, string>>({});
   const [percentInputs, setPercentInputs] = useState<Record<ID, string>>({});
+  const [automaticId, setAutomaticId] = useState<ID | null>(null);
   const [touched, setTouched] = useState(false);
 
   const total = parseMoney(amountStr);
   const totalValid = Number.isFinite(total) && total > 0;
   const people = members.filter((m) => selected.includes(m.id));
+  const balanced = completeSplitInputs(people.map((p) => p.id), mode === 'percent' ? percentInputs : amountInputs, automaticId, mode === 'percent' ? 'percent' : 'amount', total);
 
   const result = useMemo(() => {
     const errors: string[] = [];
@@ -41,41 +43,18 @@ export default function AddRecord() {
       splits = equalSplit(total, people.map((p) => p.id));
       return { splits, errors, remaining: 0 };
     }
-    if (mode === 'amount') {
-      let sum = 0;
-      let bad = false;
-      for (const p of people) {
-        const v = parseMoney(amountInputs[p.id] ?? '');
-        if (!Number.isFinite(v)) bad = true;
-        else {
-          splits[p.id] = v;
-          sum += v;
-        }
-      }
-      if (bad) errors.push('Enter an amount for every person (use 0 if needed).');
-      const remaining = total - sum;
-      if (!bad && remaining !== 0)
-        errors.push(remaining > 0 ? `${fmt(remaining)} still needs to be assigned.` : `Assigned amounts are ${fmt(-remaining)} over the total.`);
-      return { splits, errors, remaining };
+    if (balanced.remaining === null) {
+      errors.push(mode === 'amount' ? 'Enter an amount for the other people (use 0 if needed).' : 'Enter percentages with up to two decimal places for the other people (use 0 if needed).');
+      return { splits, errors, remaining: null };
     }
-    let sumPct = 0;
-    let bad = false;
-    const percents: Record<ID, number> = {};
-    for (const p of people) {
-      const raw = (percentInputs[p.id] ?? '').trim();
-      const v = Number(raw);
-      if (raw === '' || !Number.isFinite(v) || v < 0) bad = true;
-      else {
-        percents[p.id] = v;
-        sumPct += v;
-      }
+    if (balanced.remaining < 0) {
+      errors.push(mode === 'amount' ? `Assigned amounts are ${fmt(-balanced.remaining)} over the total.` : `Percentages are ${-balanced.remaining / 100}% over 100%.`);
+      return { splits, errors, remaining: mode === 'amount' ? balanced.remaining : balanced.remaining / 100 };
     }
-    if (bad) errors.push('Enter a percentage for every person (use 0 if needed).');
-    const diff = Math.round((100 - sumPct) * 100) / 100;
-    if (!bad && diff !== 0) errors.push(`Percentages add up to ${Math.round(sumPct * 100) / 100}%. They must add up to 100%.`);
-    if (!bad && diff === 0) splits = percentSplit(total, percents);
-    return { splits, errors, remaining: diff };
-  }, [people, totalValid, total, mode, amountInputs, percentInputs]);
+    const values = Object.fromEntries(people.map((p) => [p.id, parseSplitInput(balanced.values[p.id], mode)]));
+    splits = mode === 'amount' ? values : percentSplit(total, Object.fromEntries(Object.entries(values).map(([id, value]) => [id, value / 100])));
+    return { splits, errors, remaining: 0 };
+  }, [people, totalValid, total, mode, balanced]);
 
   const allErrors = [
     ...(title.trim() ? [] : ['Enter a name for the purchase.']),
@@ -103,6 +82,7 @@ export default function AddRecord() {
       : null;
 
   function changeMode(next: SplitMode) {
+    setAutomaticId(people.at(-1)?.id ?? null);
     if (totalValid && people.length) {
       const eq = equalSplit(total, people.map((p) => p.id));
       if (next === 'amount') setAmountInputs(Object.fromEntries(people.map((p) => [p.id, (eq[p.id] / 100).toFixed(2)])));
@@ -115,17 +95,25 @@ export default function AddRecord() {
     setMode(next);
   }
 
+  function changeSplit(id: ID, value: string) {
+    if (id === balanced.automaticId && people.length > 1) setAutomaticId(people.filter((p) => p.id !== id).at(-1)!.id);
+    const next = { ...balanced.values, [id]: value };
+    if (mode === 'amount') setAmountInputs(next);
+    else setPercentInputs(next);
+  }
+
   function toggle(id: ID) {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   }
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setTouched(true);
     if (!preview) return;
-    dispatch({ type: 'addRecord', record: preview });
+    const result = await dispatch({ type: 'addRecord', record: preview });
+    if (!result) return;
     toast(`${preview.title} added`);
-    navigate(`/records/${preview.id}`);
+    navigate(`/records/${result.recordId}`);
   }
 
   const payouts = preview ? obligationsForPurchase(preview) : [];
@@ -246,23 +234,22 @@ export default function AddRecord() {
                 <label key={p.id} className="split-row">
                   <span className="split-name">
                     <Avatar member={p} size={22} /> {p.name}
+                    {p.id === balanced.automaticId && <small className="hint">Auto</small>}
                   </span>
                   <div className="money-input small">
                     {mode === 'amount' && <span>$</span>}
                     <input
                       inputMode="decimal"
-                      value={(mode === 'amount' ? amountInputs : percentInputs)[p.id] ?? ''}
-                      onChange={(e) =>
-                        mode === 'amount'
-                          ? setAmountInputs({ ...amountInputs, [p.id]: e.target.value })
-                          : setPercentInputs({ ...percentInputs, [p.id]: e.target.value })
-                      }
+                      value={balanced.values[p.id] ?? ''}
+                      readOnly={people.length === 1}
+                      onChange={(e) => changeSplit(p.id, e.target.value)}
                       aria-label={`${p.name} ${mode === 'amount' ? 'amount' : 'percentage'}`}
                     />
                     {mode === 'percent' && <span>%</span>}
                   </div>
                 </label>
               ))}
+              {people.length > 0 && <p className="hint">The remaining share is calculated automatically.</p>}
               {totalValid && result.remaining !== null && (
                 <p className={`remaining ${result.remaining === 0 ? 'ok' : 'bad'}`}>
                   {mode === 'amount'
@@ -335,7 +322,7 @@ export default function AddRecord() {
               )}
             </>
           )}
-          <button className="btn btn-primary btn-block" type="submit" onClick={() => setTouched(true)}>
+          <button className="btn btn-primary btn-block" type="submit" disabled={busy} onClick={() => setTouched(true)}>
             {kind === 'item' ? 'Save shared item' : 'Save expense'}
           </button>
         </aside>

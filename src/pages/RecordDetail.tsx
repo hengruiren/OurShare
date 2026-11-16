@@ -1,13 +1,15 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useStore } from '../store';
-import { fmt, fmtDate, pct, pendingTransferFor, sharesAfterBuyout, transferParticipants } from '../logic';
+import { fmt, fmtDate, itemCancellationError, pct, pendingTransferFor, sharesAfterBuyout, transferParticipants } from '../logic';
 import { Avatar, Empty, ShareBar, StatusChip, useToast } from '../components/ui';
 import { PaymentActions } from './Payments';
 
 export default function RecordDetail() {
   const { id } = useParams();
-  const { state, dispatch, me, memberById } = useStore();
+  const { state, dispatch, me, memberById, busy } = useStore();
   const toast = useToast();
+  const [cancelItemId, setCancelItemId] = useState<string | null>(null);
   const rec = state.records.find((r) => r.id === id);
   if (!rec || !me) return <Empty title="This record does not exist."><Link to="/records">Back to items & expenses</Link></Empty>;
 
@@ -15,6 +17,7 @@ export default function RecordDetail() {
   const pending = pendingTransferFor(state, rec.id);
   const participants = pending ? transferParticipants(pending, rec) : [];
   const isItem = rec.kind === 'item';
+  const cancelError = itemCancellationError(state, rec.id);
 
   return (
     <div className="page">
@@ -69,8 +72,9 @@ export default function RecordDetail() {
             <div className="row-actions">
               <button
                 className="btn btn-ghost"
-                onClick={() => {
-                  dispatch({ type: 'declineTransfer', id: pending.id });
+                disabled={busy}
+                onClick={async () => {
+                  if (!await dispatch({ type: 'declineTransfer', id: pending.id })) return;
                   toast('Change declined');
                 }}
               >
@@ -78,9 +82,10 @@ export default function RecordDetail() {
               </button>
               <button
                 className="btn btn-primary"
-                onClick={() => {
+                disabled={busy}
+                onClick={async () => {
                   const last = participants.filter((p) => !pending.approvals[p]).length === 1;
-                  dispatch({ type: 'approveTransfer', id: pending.id });
+                  if (!await dispatch({ type: 'approveTransfer', id: pending.id })) return;
                   toast(last ? 'Everyone confirmed. Records updated.' : 'Your confirmation was recorded');
                 }}
               >
@@ -101,7 +106,9 @@ export default function RecordDetail() {
         {isItem && (
           <section className="card">
             <h2>Ownership</h2>
-            {rec.status === 'sold' ? (
+            {rec.status === 'cancelled' ? (
+              <p className="muted">This item was cancelled. Ownership and unpaid payments have been removed.</p>
+            ) : rec.status === 'sold' ? (
               <p className="muted">This item was sold. Nobody in the household owns it now.</p>
             ) : (
               <>
@@ -137,6 +144,34 @@ export default function RecordDetail() {
                   </div>
                 )}
               </>
+            )}
+            {rec.status === 'owned' && rec.payerId === me.id && (
+              <div className="cancel-item">
+                {cancelItemId === rec.id && !cancelError ? (
+                  <div role="group" aria-label="Confirm item cancellation">
+                    <p>Cancel {rec.title}? Its ownership shares and unpaid payments will be removed. The purchase details and history will be kept.</p>
+                    <div className="row-actions wrap">
+                      <button className="btn btn-secondary" onClick={() => setCancelItemId(null)}>Keep item</button>
+                      <button
+                        className="btn btn-danger"
+                        disabled={busy}
+                        onClick={async () => {
+                          if (!await dispatch({ type: 'cancelItem', id: rec.id })) return;
+                          setCancelItemId(null);
+                          toast(`${rec.title} cancelled`);
+                        }}
+                      >
+                        Confirm cancellation
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <button className="btn btn-ghost" disabled={busy || !!cancelError} aria-describedby={cancelError ? 'cancel-item-reason' : undefined} onClick={() => setCancelItemId(rec.id)}>Cancel item</button>
+                    {cancelError && <p id="cancel-item-reason" className="hint">{cancelError}</p>}
+                  </>
+                )}
+              </div>
             )}
           </section>
         )}
