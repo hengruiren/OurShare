@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store';
 import { Avatar, useToast } from '../components/ui';
@@ -7,20 +7,7 @@ export default function Household() {
   const { state, dispatch, me, busy } = useStore();
   const navigate = useNavigate();
   const toast = useToast();
-  const [email, setEmail] = useState('');
-  const [error, setError] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
-
-  async function invite(e: FormEvent) {
-    e.preventDefault();
-    const v = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(v)) return setError('Enter a valid email address.');
-    if (state.members.some((m) => m.email.toLowerCase() === v.toLowerCase())) return setError('This person is already in the household.');
-    setError('');
-    if (!await dispatch({ type: 'invite', email: v })) return;
-    setEmail('');
-    toast(`Invitation recorded for ${v}`);
-  }
 
   async function copy() {
     try {
@@ -36,7 +23,7 @@ export default function Household() {
       <div className="page-head">
         <div>
           <h1>{state.household.name}</h1>
-          <p className="muted">Household members and invitations</p>
+          <p className="muted">Household members and invite code</p>
         </div>
       </div>
 
@@ -57,22 +44,6 @@ export default function Household() {
               </li>
             ))}
           </ul>
-          {state.household.invites.length > 0 && (
-            <>
-              <h3>Pending invitations</h3>
-              <ul className="member-list">
-                {state.household.invites.map((i) => (
-                  <li key={i}>
-                    <span className="avatar ghost">?</span>
-                    <span>
-                      <strong>{i}</strong>
-                      <small className="muted">Invited · has not joined yet</small>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
         </section>
 
         <section className="card">
@@ -84,19 +55,6 @@ export default function Household() {
               Copy
             </button>
           </div>
-          <form onSubmit={invite} className="form" noValidate>
-            <label className="field">
-              <span>Or record an invitation by email</span>
-              <div className="inline-form">
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="roommate@example.com" />
-                <button className="btn btn-primary" type="submit" disabled={busy}>
-                  Invite
-                </button>
-              </div>
-            </label>
-            {error && <p className="error">{error}</p>}
-            <small className="hint">Share the invite code with your roommate. This records the invitation without sending an email.</small>
-          </form>
         </section>
       </div>
 

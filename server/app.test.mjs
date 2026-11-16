@@ -111,14 +111,14 @@ test('creating and joining a household preserves other households', async () => 
   assert.equal((await call('/session', { token: owner.token })).data.state.household.id, householdId);
 });
 
-test('invitations are persisted, deduplicated and consumed on joining', async () => {
+test('roommates join with an invite code and the email invitation endpoint is removed', async () => {
   const email = 'invitee-test@example.com';
-  assert.equal((await call('/household/invitations', { method: 'POST', token: owner.token, body: { email } })).status, 201);
-  assert.equal((await call('/household/invitations', { method: 'POST', token: owner.token, body: { email } })).status, 409);
+  assert.equal((await call('/household/invitations', { method: 'POST', token: owner.token, body: { email } })).status, 404);
   const invitee = await register('Invitee', email);
   const result = await call('/household-memberships', { method: 'POST', token: invitee.token, body: { inviteCode } });
   assert.equal(result.status, 201);
-  assert(!result.data.state.household.invites.includes(email));
+  assert(result.data.state.members.some((member) => member.email === email));
+  assert.equal(Object.hasOwn(result.data.state.household, 'invites'), false);
 });
 
 test('purchase creation rejects invalid splits and derives ownership and debts on the server', async () => {

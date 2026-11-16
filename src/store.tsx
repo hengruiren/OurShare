@@ -5,7 +5,7 @@ import { ApiError, request, type ApiResult } from './api';
 const SESSION_KEY = 'ourshare-auth-v1';
 
 function emptyState(): AppState {
-  return { household: { name: '', inviteCode: '', invites: [] }, members: [], currentUserId: null, pendingAccount: null, records: [], obligations: [], transfers: [], activity: [] };
+  return { household: { name: '', inviteCode: '' }, members: [], currentUserId: null, pendingAccount: null, records: [], obligations: [], transfers: [], activity: [] };
 }
 
 function storedToken(): string | null {
@@ -22,7 +22,6 @@ export type Action =
   | { type: 'startRegistration'; name: string; email: string; password: string }
   | { type: 'joinHousehold'; code: string }
   | { type: 'createHousehold'; name: string }
-  | { type: 'invite'; email: string }
   | { type: 'addRecord'; record: PurchaseRecord }
   | { type: 'cancelItem'; id: ID }
   | { type: 'markSent'; id: ID }
@@ -155,7 +154,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { state: emptyState(), revision: 0 };
         case 'joinHousehold': result = await send('/household-memberships', 'POST', { inviteCode: action.code }); break;
         case 'createHousehold': result = await send('/households', 'POST', { name: action.name }); break;
-        case 'invite': result = await send('/household/invitations', 'POST', { email: action.email }); break;
         case 'addRecord': result = await send('/records', 'POST', action.record); break;
         case 'cancelItem': result = await send(`/records/${encodeURIComponent(action.id)}`, 'PATCH', { status: 'cancelled' }); break;
         case 'markSent': result = await send(`/payments/${encodeURIComponent(action.id)}`, 'PATCH', { status: 'sent' }); break;

@@ -56,7 +56,7 @@ export function seedState() {
         createdAt: r.date,
     })));
     return {
-        household: { name: 'Apt 4B', inviteCode: 'APT4B-7Q2', invites: [] },
+        household: { name: 'Apt 4B', inviteCode: 'APT4B-7Q2' },
         members,
         currentUserId: null,
         pendingAccount: null,

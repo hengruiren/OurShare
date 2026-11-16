@@ -39,17 +39,16 @@ export async function snapshot(db, user) {
   const household = await householdFor(db, user.id);
   if (!household) return {
     revision: 0,
-    state: { household: { name: '', inviteCode: '', invites: [] }, members: [], currentUserId: null, pendingAccount: { name: user.name, email: user.email }, records: [], obligations: [], transfers: [], activity: [] },
+    state: { household: { name: '', inviteCode: '' }, members: [], currentUserId: null, pendingAccount: { name: user.name, email: user.email }, records: [], obligations: [], transfers: [], activity: [] },
   };
   const householdId = household.id;
   const members = (await db.query('SELECT u.id, u.name, u.email, u.color FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.household_id = $1 ORDER BY m.joined_at, u.id', [householdId])).rows;
-  const invites = (await db.query('SELECT email FROM invitations WHERE household_id = $1 ORDER BY email', [householdId])).rows.map((r) => r.email);
   const read = async (table, order = 'id') => (await db.query(`SELECT data FROM ${table} WHERE household_id = $1 ORDER BY ${order}`, [householdId])).rows.map((r) => r.data);
   const records = await read('purchases', 'created_at DESC, id');
   const obligations = await read('obligations');
   const transfers = await read('transfers');
   const activity = (await db.query('SELECT id, date, text FROM activity WHERE household_id = $1 ORDER BY entry_order DESC LIMIT 30', [householdId])).rows;
-  return { revision: household.revision, state: { household: { id: householdId, name: household.name, inviteCode: household.invite_code, invites, isDemo: household.is_demo }, members, currentUserId: user.id, pendingAccount: null, records, obligations, transfers, activity } };
+  return { revision: household.revision, state: { household: { id: householdId, name: household.name, inviteCode: household.invite_code, isDemo: household.is_demo }, members, currentUserId: user.id, pendingAccount: null, records, obligations, transfers, activity } };
 }
 
 export async function log(db, householdId, message) {
@@ -95,7 +94,6 @@ export async function resetDemo(db, state, user) {
   const id = state.household.id;
   await db.query('DELETE FROM purchases WHERE household_id = $1', [id]);
   await db.query('DELETE FROM activity WHERE household_id = $1', [id]);
-  await db.query('DELETE FROM invitations WHERE household_id = $1', [id]);
   await seedRecords(db, id);
 }
 

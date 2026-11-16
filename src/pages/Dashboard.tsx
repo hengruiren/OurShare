@@ -35,12 +35,12 @@ export default function Dashboard() {
 
       <section className="stats">
         <Link to="/payments?view=owe" className="stat">
-          <span className="stat-label">You owe</span>
+          <span className="stat-label">To pay</span>
           <span className="stat-value due">{fmt(sum(iOwe))}</span>
           <span className="stat-sub">{iOwe.length} open {iOwe.length === 1 ? 'payment' : 'payments'}</span>
         </Link>
         <Link to="/payments?view=owed" className="stat">
-          <span className="stat-label">Owed to you</span>
+          <span className="stat-label">To receive</span>
           <span className="stat-value ok">{fmt(sum(owedToMe))}</span>
           <span className="stat-sub">{owedToMe.length} open {owedToMe.length === 1 ? 'payment' : 'payments'}</span>
         </Link>

@@ -95,7 +95,6 @@ export async function createApp(db, { demoEnabled = process.env.DEMO_ENABLED !==
       const colors = (await tx.query('SELECT u.color FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.household_id = $1', [household.id])).rows.map((member) => member.color);
       await tx.query('UPDATE users SET color = $2 WHERE id = $1', [req.user.id, COLORS.find((color) => !colors.includes(color)) || COLORS[colors.length % COLORS.length]]);
       await tx.query('INSERT INTO memberships (user_id, household_id) VALUES ($1, $2)', [req.user.id, household.id]);
-      await tx.query('DELETE FROM invitations WHERE household_id = $1 AND email = $2', [household.id, req.user.email]);
       await tx.query('UPDATE households SET revision = revision + 1 WHERE id = $1', [household.id]);
       await log(tx, household.id, `${req.user.name} joined ${household.name}`);
       return snapshot(tx, req.user);
@@ -115,13 +114,6 @@ export async function createApp(db, { demoEnabled = process.env.DEMO_ENABLED !==
     res.status(status).json(result);
   };
 
-  app.post('/api/household/invitations', mutate(async (tx, state, user, req) => {
-    const email = emailAddress(req.body.email);
-    ensure(!state.members.some((m) => m.email === email), 'This person is already in the household.', 409);
-    ensure(!state.household.invites.includes(email), 'This email is already invited.', 409);
-    await tx.query('INSERT INTO invitations (household_id, email) VALUES ($1, $2)', [state.household.id, email]);
-    await log(tx, state.household.id, `${user.name} invited ${email}`);
-  }, 201));
   app.post('/api/records', mutate((tx, state, user, req) => addRecord(tx, state, user, req.body), 201));
   app.patch('/api/records/:id', mutate((tx, state, user, req) => {
     ensure(req.body.status === 'cancelled', 'Only item cancellation is supported here.');

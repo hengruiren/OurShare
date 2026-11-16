@@ -77,7 +77,6 @@ export interface Household {
   isDemo?: boolean;
   name: string;
   inviteCode: string;
-  invites: string[];
 }
 
 export interface Activity {

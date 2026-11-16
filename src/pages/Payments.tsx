@@ -107,8 +107,8 @@ export default function Payments() {
       <div className="tabs" role="tablist">
         {[
           ['mine', 'Involving me'],
-          ['owe', 'You owe'],
-          ['owed', 'Owed to you'],
+          ['owe', 'To pay'],
+          ['owed', 'To receive'],
           ['all', 'Whole household'],
         ].map(([k, label]) => (
           <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setParams(k === 'mine' ? {} : { view: k })}>
@@ -117,8 +117,8 @@ export default function Payments() {
         ))}
       </div>
 
-      {(view === 'mine' || view === 'owe') && <Section title="You owe" total={sum(owe)} list={owe} empty="You do not owe anyone right now." />}
-      {(view === 'mine' || view === 'owed') && <Section title="Owed to you" total={sum(owed)} list={owed} empty="Nobody owes you right now." />}
+      {(view === 'mine' || view === 'owe') && <Section title="To pay" total={sum(owe)} list={owe} empty="Nothing to pay right now." />}
+      {(view === 'mine' || view === 'owed') && <Section title="To receive" total={sum(owed)} list={owed} empty="Nothing to receive right now." />}
       {view === 'mine' && (
         <details className="card details">
           <summary>Completed payments ({done.length})</summary>

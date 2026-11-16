@@ -54,7 +54,7 @@ About 5 minutes, followed by evaluators using the prototype. **Do** = what to cl
 
 **Say:** "Payments happen outside the app, in cash or a payment app. Alex marks this one as sent. It now shows 'Sent · awaiting confirmation' until Jordan confirms it from his account."
 
-**Do:** Under **Owed to you**, on **Sam → Alex, Sofa $150.00**, click **Confirm received**.
+**Do:** Under **To receive**, on **Sam → Alex, Sofa $150.00**, click **Confirm received**.
 
 **Say:** "Only the person who receives the money can confirm it. Until then, it stays on their Home page."
 

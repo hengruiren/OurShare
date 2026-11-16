@@ -25,11 +25,6 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
-CREATE TABLE IF NOT EXISTS invitations (
-  household_id TEXT NOT NULL REFERENCES households(id),
-  email TEXT NOT NULL,
-  PRIMARY KEY (household_id, email)
-);
 CREATE TABLE IF NOT EXISTS purchases (
   id TEXT PRIMARY KEY,
   household_id TEXT NOT NULL REFERENCES households(id),
