@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hashPassword, verifyPassword, createSession, tokenHash } from './auth.mjs';
-import { HttpError, ensure, text, emailAddress, householdFor, snapshot, log, initializeDemo, resetDemo, addRecord, cancelItem, updatePayment, proposeTransfer, approveTransfer } from './service.mjs';
+import { HttpError, ensure, text, emailAddress, householdFor, snapshot, log, initializeDemo, resetDemo, addRecord, cancelItem, updatePayment, settleBalances, proposeTransfer, approveTransfer } from './service.mjs';
 
 const COLORS = ['#1f6f5c', '#c4622d', '#4b55c4', '#a8336f', '#6c7f1f', '#2d7fb0'];
 
@@ -120,6 +120,7 @@ export async function createApp(db, { demoEnabled = process.env.DEMO_ENABLED !==
     return cancelItem(tx, state, user, req.params.id);
   }));
   app.patch('/api/payments/:id', mutate((tx, state, user, req) => updatePayment(tx, state, user, req.params.id, req.body.status)));
+  app.post('/api/settlements', mutate((tx, state, user, req) => settleBalances(tx, state, user, req.body), 201));
   app.post('/api/transfers', mutate((tx, state, user, req) => proposeTransfer(tx, state, user, req.body), 201));
   app.put('/api/transfers/:id/approval', mutate((tx, state, user, req) => approveTransfer(tx, state, user, req.params.id, req.body.approved)));
   app.post('/api/demo/reset', mutate((tx, state, user) => {

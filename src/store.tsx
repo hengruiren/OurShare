@@ -24,6 +24,7 @@ export type Action =
   | { type: 'createHousehold'; name: string }
   | { type: 'addRecord'; record: PurchaseRecord }
   | { type: 'cancelItem'; id: ID }
+  | { type: 'settleBalances'; mode: 'transfer' | 'request'; memberId: ID; expectedIds: ID[] }
   | { type: 'markSent'; id: ID }
   | { type: 'confirmReceived'; id: ID }
   | { type: 'rejectPayment'; id: ID }
@@ -156,6 +157,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case 'createHousehold': result = await send('/households', 'POST', { name: action.name }); break;
         case 'addRecord': result = await send('/records', 'POST', action.record); break;
         case 'cancelItem': result = await send(`/records/${encodeURIComponent(action.id)}`, 'PATCH', { status: 'cancelled' }); break;
+        case 'settleBalances': result = await send('/settlements', 'POST', { mode: action.mode, memberId: action.memberId, expectedIds: action.expectedIds }); break;
         case 'markSent': result = await send(`/payments/${encodeURIComponent(action.id)}`, 'PATCH', { status: 'sent' }); break;
         case 'confirmReceived': result = await send(`/payments/${encodeURIComponent(action.id)}`, 'PATCH', { status: 'confirmed' }); break;
         case 'rejectPayment': result = await send(`/payments/${encodeURIComponent(action.id)}`, 'PATCH', { status: 'unpaid' }); break;

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useStore } from '../store';
-import { fmt, fmtDate, itemCancellationError, pct, pendingTransferFor, sharesAfterBuyout, transferParticipants } from '../logic';
+import { paymentsForRecord, fmt, fmtDate, itemCancellationError, pct, pendingTransferFor, sharesAfterBuyout, transferParticipants } from '../logic';
 import { Avatar, Empty, ShareBar, StatusChip, useToast } from '../components/ui';
-import { PaymentActions } from './Payments';
+import { PaymentActions, SettlementSources } from './Payments';
 
 export default function RecordDetail() {
   const { id } = useParams();
@@ -13,7 +13,7 @@ export default function RecordDetail() {
   const rec = state.records.find((r) => r.id === id);
   if (!rec || !me) return <Empty title="This record does not exist."><Link to="/records">Back to items & expenses</Link></Empty>;
 
-  const obs = state.obligations.filter((o) => o.recordId === rec.id);
+  const obs = paymentsForRecord(state, rec.id);
   const pending = pendingTransferFor(state, rec.id);
   const participants = pending ? transferParticipants(pending, rec) : [];
   const isItem = rec.kind === 'item';
@@ -209,7 +209,8 @@ export default function RecordDetail() {
                     <strong>
                       {memberById(o.fromId)?.name} → {memberById(o.toId)?.name}
                     </strong>
-                    <small className="muted">{o.source === 'transfer' ? o.reason : 'Share of the purchase'}</small>
+                    <small className="muted">{o.source !== 'purchase' ? o.reason : 'Share of the purchase'}</small>
+                    <SettlementSources o={o} />
                   </span>
                 </div>
                 <strong className="pay-amt">{fmt(o.amount)}</strong>

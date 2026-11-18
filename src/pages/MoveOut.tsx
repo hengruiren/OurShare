@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStore } from '../store';
 import type { Payout } from '../types';
-import { fmt, pct, pendingTransferFor, transferParticipants } from '../logic';
+import { isOpenPayment, fmt, pct, pendingTransferFor, transferParticipants } from '../logic';
 import { Avatar, StatusChip } from '../components/ui';
 import { PaymentActions } from './Payments';
 
@@ -13,7 +13,7 @@ export default function MoveOut() {
   const leaver = memberById(leaverId) ?? me;
   const back = encodeURIComponent(`/move-out?member=${leaver.id}`);
 
-  const open = state.obligations.filter((o) => o.status !== 'confirmed' && (o.fromId === leaver.id || o.toId === leaver.id));
+  const open = state.obligations.filter((o) => isOpenPayment(o) && (o.fromId === leaver.id || o.toId === leaver.id));
   const toPay = open.filter((o) => o.fromId === leaver.id);
   const toReceive = open.filter((o) => o.toId === leaver.id);
   const items = state.records.filter((r) => r.kind === 'item' && r.status === 'owned' && (r.shares[leaver.id] ?? 0) > 1e-9);
@@ -135,7 +135,7 @@ export default function MoveOut() {
 
       <section className="card">
         <h2>3. Totals for {leaver.name}</h2>
-        <p className="muted small">Listed separately. Amounts owed and received are not offset against each other.</p>
+        <p className="muted small">Use Payments to offset your balances with each roommate before settling the difference.</p>
         <div className="grid-2 tight">
           <div className="total-box">
             <h3>To pay</h3>

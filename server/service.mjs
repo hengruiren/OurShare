@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { fmt, equalSplit, obligationsForPurchase, sharesFromSplits, buyoutPayouts, salePayouts, sharesAfterBuyout, transferParticipants, itemCancellationError, today } from '../src/logic.ts';
+import { fmt, equalSplit, obligationsForPurchase, sharesFromSplits, buyoutPayouts, salePayouts, sharesAfterBuyout, transferParticipants, itemCancellationError, settlementCandidates, today } from '../src/logic.ts';
 import { seedState, DEMO_PASSWORD } from './seed.mjs';
 import { hashPassword } from './auth.mjs';
 
@@ -146,6 +146,44 @@ export async function updatePayment(db, state, user, id, status) {
   const memberName = (memberId) => state.members.find((m) => m.id === memberId).name;
   const message = status === 'sent' ? `${user.name} marked ${fmt(payment.amount)} to ${memberName(payment.toId)} as sent` : status === 'confirmed' ? `${user.name} confirmed receiving ${fmt(payment.amount)} from ${memberName(payment.fromId)}` : `${user.name} has not received ${fmt(payment.amount)} from ${memberName(payment.fromId)}`;
   await log(db, state.household.id, message);
+}
+
+export async function settleBalances(db, state, user, input) {
+  ensure(input.mode === 'transfer' || input.mode === 'request', 'Choose transfer or request.');
+  ensure(Array.isArray(input.expectedIds) && input.expectedIds.every((id) => typeof id === 'string'), 'Provide the payments shown in your settlement preview.');
+  ensure(typeof input.memberId === 'string' && input.memberId !== user.id && state.members.some((m) => m.id === input.memberId), 'Choose another roommate in your household.');
+  const plans = settlementCandidates(state, user.id, input.mode, input.memberId);
+  const ids = plans.flatMap((plan) => plan.payments.map((o) => o.id)).sort();
+  const expected = [...input.expectedIds].sort();
+  ensure(ids.length > 0 && ids.length === expected.length && ids.every((id, index) => id === expected[index]), 'Your balances have changed. Refresh and review them before trying again.', 409);
+  for (const plan of plans) {
+    const recordIds = [...new Set(plan.payments.flatMap((o) => o.recordIds ?? [o.recordId]))];
+    const net = Math.abs(plan.net);
+    let message;
+    if (net === 0) {
+      for (const payment of plan.payments) await updateData(db, 'obligations', payment.id, { ...payment, status: 'offset' });
+      message = `${user.name} offset equal balances with ${plan.member.name}; no payment needed`;
+    } else {
+      const fromId = plan.net > 0 ? user.id : plan.member.id;
+      const toId = plan.net > 0 ? plan.member.id : user.id;
+      const status = input.mode === 'transfer' ? 'sent' : 'unpaid';
+      const existing = plan.payments.length === 1 && plan.payments[0].source === 'settlement' ? plan.payments[0] : null;
+      if (existing) {
+        await updateData(db, 'obligations', existing.id, { ...existing, status, ...(input.mode === 'request' ? { requestedBy: user.id } : {}) });
+      } else {
+        const settlement = { id: randomUUID(), fromId, toId, amount: net, recordId: recordIds[0], recordIds, source: 'settlement', reason: `Net settlement · ${recordIds.length} purchase${recordIds.length === 1 ? '' : 's'}`, status, createdAt: today(), mergedPaymentIds: plan.payments.map((o) => o.id), ...(input.mode === 'request' ? { requestedBy: user.id } : {}) };
+        await insertObligation(db, state.household.id, settlement);
+        for (const payment of plan.payments) await updateData(db, 'obligations', payment.id, { ...payment, status: 'merged', mergedIntoId: settlement.id });
+      }
+      message = input.mode === 'transfer' ? `${user.name} marked a net transfer of ${fmt(net)} to ${plan.member.name} as sent; awaiting confirmation` : `${user.name} requested a net payment of ${fmt(net)} from ${plan.member.name}`;
+    }
+    for (const recordId of recordIds) {
+      const record = state.records.find((r) => r.id === recordId);
+      record.history = [...record.history, { date: today(), text: message }];
+      await updateData(db, 'purchases', recordId, record);
+    }
+    await log(db, state.household.id, message);
+  }
 }
 
 async function applyTransfer(db, state, transfer) {

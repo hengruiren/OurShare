@@ -22,7 +22,7 @@ About 5 minutes, followed by evaluators using the prototype. **Do** = what to cl
 
 **Do:** Point to the three summary cards and the To do list.
 
-**Say:** "Home shows what Alex owes, $54.15, and what Alex is owed, $190. The To do list shows what needs Alex's action: Sam says he sent $150 for the sofa, and Alex still owes Jordan $45 for the microwave. Amounts are listed per purchase. We do not offset them against each other, so each payment can be traced back to one purchase."
+**Say:** "Home shows what Alex owes, $54.15, and what Alex is owed, $190. The To do list shows what needs Alex's action: Sam says he sent $150 for the sofa, and Alex still owes Jordan $45 for the microwave. Payments shows the net unpaid balance with each roommate. Each roommate row has a Transfer all or Request button that merges only your bills with that roommate into one remaining payment, while keeping the original records for reference. Sent payments still need receipt confirmation and are excluded from further offsetting."
 
 ## 3. Add a shared item (1 min)
 

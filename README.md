@@ -1,6 +1,6 @@
 # OurShare
 
-OurShare is a web app for roommates to manage shared expenses and belongings. Users can create or join a household, split purchases equally or by amount or percentage, track repayments, and see who owns each share of an item. It also supports buying out a roommate's share, selling shared items, and reviewing payments before moving out.
+OurShare is a web app for roommates to manage shared expenses and belongings. Users can create or join a household, split purchases equally or by amount or percentage, track repayments, offset balances with each roommate, and see who owns each share of an item. It also supports buying out a roommate's share, selling shared items, and reviewing payments before moving out.
 
 The app uses React, TypeScript, and Vite for the frontend, an Express REST API for the backend, and PostgreSQL for data storage. Local development uses PGlite, an embedded PostgreSQL database saved on the server's disk.
 

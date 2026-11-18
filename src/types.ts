@@ -33,16 +33,20 @@ export interface PurchaseRecord {
   history: HistoryEntry[];
 }
 
-export type PaymentStatus = 'unpaid' | 'sent' | 'confirmed';
+export type PaymentStatus = 'unpaid' | 'sent' | 'confirmed' | 'merged' | 'offset';
 
-/** One amount that one roommate owes another. Never netted against other amounts. */
+/** A payment or an archived payment included in a net settlement. */
 export interface Obligation {
   id: ID;
   fromId: ID;
   toId: ID;
   amount: number;
   recordId: ID;
-  source: 'purchase' | 'transfer';
+  source: 'purchase' | 'transfer' | 'settlement';
+  recordIds?: ID[];
+  mergedIntoId?: ID;
+  mergedPaymentIds?: ID[];
+  requestedBy?: ID;
   reason: string;
   status: PaymentStatus;
   createdAt: string;

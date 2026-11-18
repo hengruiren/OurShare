@@ -51,6 +51,8 @@ export function ShareBar({
 }
 
 const STATUS_TEXT: Record<PaymentStatus, string> = {
+  merged: 'Merged into settlement',
+  offset: 'Offset · settled',
   unpaid: 'Not paid',
   sent: 'Sent · awaiting confirmation',
   confirmed: 'Received',

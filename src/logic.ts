@@ -142,9 +142,37 @@ export function purchaseObligations(state: AppState, recordId: ID): Obligation[]
   return state.obligations.filter((o) => o.recordId === recordId && o.source === 'purchase');
 }
 
+export function isOpenPayment(o: Obligation): boolean {
+  return o.status === 'unpaid' || o.status === 'sent';
+}
+
+export function paymentsForRecord(state: AppState, recordId: ID): Obligation[] {
+  return state.obligations.filter((o) => o.recordId === recordId || o.recordIds?.includes(recordId));
+}
+
+export function netBalances(state: AppState, userId: ID) {
+  return state.members.filter((m) => m.id !== userId).map((member) => {
+    const involved = state.obligations.filter((o) =>
+      o.fromId === userId && o.toId === member.id || o.fromId === member.id && o.toId === userId);
+    const payments = involved.filter((o) => o.status === 'unpaid');
+    const toPay = payments.filter((o) => o.fromId === userId).reduce((sum, o) => sum + o.amount, 0);
+    const toReceive = payments.filter((o) => o.toId === userId).reduce((sum, o) => sum + o.amount, 0);
+    return { member, payments, toPay, toReceive, net: toPay - toReceive, pending: involved.filter((o) => o.status === 'sent') };
+  });
+}
+
+export function settlementCandidates(state: AppState, userId: ID, mode: 'transfer' | 'request', memberId: ID) {
+  return netBalances(state, userId).filter((balance) => {
+    if (balance.member.id !== memberId || balance.payments.length === 0) return false;
+    if (mode === 'transfer') return balance.net >= 0;
+    if (balance.net > 0) return false;
+    return !(balance.payments.length === 1 && balance.payments[0].source === 'settlement' && balance.payments[0].requestedBy === userId);
+  });
+}
+
 export function paymentSummary(state: AppState, recordId: ID): { label: string; tone: 'ok' | 'wait' | 'due' } {
-  const obs = state.obligations.filter((o) => o.recordId === recordId);
-  const open = obs.filter((o) => o.status !== 'confirmed');
+  const obs = paymentsForRecord(state, recordId).filter((o) => o.status !== 'merged');
+  const open = obs.filter(isOpenPayment);
   if (open.length === 0 && pendingTransferFor(state, recordId)) return { label: 'Change awaiting confirmation', tone: 'wait' };
   if (obs.length === 0) return { label: 'No repayments needed', tone: 'ok' };
   if (open.length === 0) return { label: 'Fully repaid', tone: 'ok' };
@@ -159,7 +187,7 @@ export function pendingTransferFor(state: AppState, itemId: ID): Transfer | unde
 
 export function recordSettlement(state: AppState, record: PurchaseRecord): 'unsettled' | 'settled' | 'cancelled' {
   if (record.status === 'cancelled') return 'cancelled';
-  if (pendingTransferFor(state, record.id) || state.obligations.some((o) => o.recordId === record.id && o.status !== 'confirmed')) return 'unsettled';
+  if (pendingTransferFor(state, record.id) || paymentsForRecord(state, record.id).some(isOpenPayment)) return 'unsettled';
   return 'settled';
 }
 
@@ -174,7 +202,7 @@ export function itemCancellationError(state: AppState, itemId: ID): string | nul
   if (!rec || rec.kind !== 'item' || rec.status !== 'owned') return 'Only an active shared item can be cancelled.';
   if (!state.currentUserId || state.currentUserId !== rec.payerId) return 'Only the person who paid for this item can cancel it.';
   if (state.obligations.some((o) => o.recordId === itemId && o.status !== 'unpaid'))
-    return 'This item cannot be cancelled because a repayment has been sent or received.';
+    return 'This item cannot be cancelled because its payments have already been processed.';
   if (state.transfers.some((t) => t.itemId === itemId && t.status !== 'declined'))
     return 'This item cannot be cancelled while a buyout or sale is pending or has been completed.';
   return null;

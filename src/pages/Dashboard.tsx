@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useStore } from '../store';
-import { fmt, fmtDate, transferParticipants } from '../logic';
+import { isOpenPayment, fmt, fmtDate, transferParticipants } from '../logic';
 import { Avatar, useToast } from '../components/ui';
 
 export default function Dashboard() {
@@ -8,7 +8,7 @@ export default function Dashboard() {
   const toast = useToast();
   if (!me) return null;
 
-  const open = state.obligations.filter((o) => o.status !== 'confirmed');
+  const open = state.obligations.filter((o) => isOpenPayment(o));
   const iOwe = open.filter((o) => o.fromId === me.id);
   const owedToMe = open.filter((o) => o.toId === me.id);
   const toConfirm = owedToMe.filter((o) => o.status === 'sent');
@@ -50,7 +50,7 @@ export default function Dashboard() {
           <span className="stat-sub">confirmations</span>
         </div>
       </section>
-      <p className="note">Amounts are listed per purchase and are not offset against each other.</p>
+      <p className="note">Use Payments to offset balances with each roommate and settle the difference.</p>
 
       <section className="card">
         <h2>To do</h2>
