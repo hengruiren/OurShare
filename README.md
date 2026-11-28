@@ -4,6 +4,12 @@ OurShare is a web app for roommates to manage shared expenses and belongings. Us
 
 The app uses React, TypeScript, and Vite for the frontend, an Express REST API for the backend, and PostgreSQL for data storage. Local development uses PGlite, an embedded PostgreSQL database saved on the server's disk.
 
+## Live website
+
+[Open OurShare](https://ourshare.3-20-17-6.sslip.io)
+
+Create an account to try the hosted app. The demo accounts listed below are available only when running locally.
+
 ## Run locally
 
 Requires **Node.js 24 or newer**.
