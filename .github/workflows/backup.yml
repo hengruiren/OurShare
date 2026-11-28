@@ -1,0 +1,45 @@
+name: Back up OurShare database
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    # Database exports must never become artifacts in a public repository.
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download database backup securely
+        env:
+          SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+        run: |
+          test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/ourshare_actions
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/ourshare_actions ~/.ssh/known_hosts
+          ssh -i ~/.ssh/ourshare_actions \
+            -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+            ubuntu@3.20.17.6 backup > ourshare.dump
+          test "$(head -c 5 ourshare.dump)" = PGDMP
+
+      - name: Save private backup for seven days
+        uses: actions/upload-artifact@v6
+        with:
+          name: ourshare-database-${{ github.run_id }}
+          path: ourshare.dump
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: Remove temporary SSH key and dump
+        if: always()
+        run: rm -f ~/.ssh/ourshare_actions ourshare.dump
