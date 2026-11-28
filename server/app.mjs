@@ -8,10 +8,12 @@ import { HttpError, ensure, text, emailAddress, householdFor, snapshot, log, ini
 
 const COLORS = ['#1f6f5c', '#c4622d', '#4b55c4', '#a8336f', '#6c7f1f', '#2d7fb0'];
 
-export async function createApp(db, { demoEnabled = process.env.DEMO_ENABLED !== 'false' && process.env.NODE_ENV !== 'production', staticDir = resolve('dist') } = {}) {
+export async function createApp(db, { demoEnabled = process.env.DEMO_ENABLED !== 'false' && process.env.NODE_ENV !== 'production', staticDir = resolve('dist'), trustProxy = process.env.TRUST_PROXY || '0' } = {}) {
   if (demoEnabled) await initializeDemo(db);
   const dummyHash = await hashPassword(randomBytes(32).toString('hex'));
   const app = express();
+  if (!/^[0-9]$/.test(String(trustProxy))) throw new Error('TRUST_PROXY must be a hop count from 0 to 9.');
+  app.set('trust proxy', Number(trustProxy));
   app.disable('x-powered-by');
   app.use(express.json({ limit: '128kb' }));
   app.use('/api', (req, res, next) => {

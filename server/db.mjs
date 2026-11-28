@@ -1,12 +1,16 @@
-import { readFile, mkdir } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import pg from 'pg';
+import { databaseConfig } from './database-config.mjs';
+import { migrate } from './migrations.mjs';
 
 export async function openDatabase({ databaseUrl = process.env.DATABASE_URL, dataDir = process.env.DATA_DIR || '.data/postgres' } = {}) {
   let db;
-  if (databaseUrl) {
-    const pool = new pg.Pool({ connectionString: databaseUrl, max: 10 });
+  const config = await databaseConfig(process.env, databaseUrl);
+  if (config) {
+    const pool = new pg.Pool(config);
+    pool.on('error', (error) => console.error('Idle database connection failed:', error.code || 'unknown'));
     db = {
       kind: 'postgresql',
       query: (sql, params) => pool.query(sql, params),
@@ -38,6 +42,11 @@ export async function openDatabase({ databaseUrl = process.env.DATABASE_URL, dat
       transaction: (run) => local.transaction(run),
     };
   }
-  await db.exec(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
+  try {
+    await migrate(db);
+  } catch (error) {
+    await db.close();
+    throw error;
+  }
   return db;
 }
