@@ -67,3 +67,9 @@ test('automatically calculated percentages produce splits that sum exactly to th
   const cents = percentSplit(10001, percentages);
   assert.equal(Object.values(cents).reduce((total, value) => total + value, 0), 10001);
 });
+
+test('leftover cents from a percentage split go to the largest fractions, not the first person', () => {
+  assert.deepEqual(percentSplit(1000, { a: 33.33, b: 33.33, c: 33.34 }), { a: 333, b: 333, c: 334 });
+  assert.deepEqual(percentSplit(101, { a: 10, b: 90 }), { a: 10, b: 91 });
+  assert.deepEqual(percentSplit(9000, { a: 60, b: 40 }), { a: 5400, b: 3600 });
+});

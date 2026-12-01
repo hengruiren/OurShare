@@ -79,7 +79,8 @@ export function percentSplit(total: number, percents: Record<ID, number>): Recor
     assigned += out[id];
   }
   let rest = total - assigned;
-  for (const id of ids) {
+  const byRemainder = [...ids].sort((a, b) => (total * percents[b]) / 100 - out[b] - ((total * percents[a]) / 100 - out[a]));
+  for (const id of byRemainder) {
     if (rest <= 0) break;
     out[id] += 1;
     rest -= 1;
